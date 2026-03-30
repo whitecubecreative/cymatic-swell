@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mystics Mayhem: Cymatic Swell Visualiser 1.0 - Minnamurra Beach</title>
+
+    <!-- Creative Commons License Meta Tags -->
+    <meta name="author" content="Greg Hughes">
+    <meta name="dcterms.creator" content="Greg Hughes">
+    <meta name="dcterms.license" content="https://creativecommons.org/licenses/by-nc/4.0/">
+    <meta name="license" content="CC BY-NC 4.0">
+    <meta name="dcterms.rights" content="© 2025 Greg Hughes. Licensed under Creative Commons Attribution-NonCommercial 4.0 International License.">
+    <link rel="license" href="https://creativecommons.org/licenses/by-nc/4.0/">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0e1a;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            touch-action: manipulation;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .vortex-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3d5a6b 50%, #0f2027 100%);
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #canvas-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        .analysis-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, 
+                rgba(15, 20, 25, 0.98) 0%, 
+                rgba(15, 20, 25, 0.95) 50%, 
+                rgba(15, 20, 25, 0) 100%);
+            backdrop-filter: blur(24px);
+            border-top: 2px solid rgba(59, 130, 246, 0.4);
+            padding: clamp(16px, 3vw, 24px);
+            color: #f1f5f9;
+            z-index: 10;
+            box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.6);
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            max-height: 45vh;
+            overflow-y: auto;
+        }
+
+        .analysis-panel.collapsed {
+            transform: translateY(100%);
+        }
+
+        .analysis-header {
+            font-size: clamp(14px, 2.5vw, 18px);
+            font-weight: 700;
+            color: #93c5fd;
+            margin-bottom: 16px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid rgba(147, 197, 253, 0.3);
+        }
+
+        .hud-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+
+        .timeline-section {
+            background: rgba(30, 58, 138, 0.15);
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-left: 3px solid #3b82f6;
+        }
+
+        .current-condition {
+            font-size: clamp(20px, 4vw, 28px);
+            color: #60a5fa;
+            font-weight: 700;
+            margin-bottom: 4px;
+            text-align: center;
+        }
+
+        .trend-subtitle {
+            font-size: clamp(11px, 2vw, 13px);
+            color: #94a3b8;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .timeline-status {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            font-size: clamp(12px, 2vw, 14px);
+            color: #cbd5e1;
+            font-weight: 600;
+        }
+
+        .phase-display {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: 600;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 5px;
+            position: relative;
+            cursor: pointer;
+            margin: 12px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6);
+            border-radius: 5px;
+            transition: width 0.3s ease;
+        }
+
+        .timeline-handle {
+            position: absolute;
+            top: 50%;
+            width: 20px;
+            height: 20px;
+            background: #60a5fa;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: grab;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            z-index: 2;
+        }
+
+        .timeline-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            font-size: clamp(10px, 1.5vw, 12px);
+            color: #64748b;
+        }
+
+        .timeline-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 12px;
+            justify-content: center;
+        }
+
+        .control-btn {
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            color: #60a5fa;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: clamp(11px, 1.8vw, 13px);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .control-btn:hover {
+            background: rgba(59, 130, 246, 0.3);
+            border-color: rgba(59, 130, 246, 0.6);
+        }
+
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .analysis-section {
+            background: rgba(30, 58, 138, 0.15);
+            border-radius: 8px;
+            padding: 12px;
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-left: 3px solid #3b82f6;
+        }
+
+        .analysis-section-title {
+            font-size: clamp(12px, 2vw, 14px);
+            color: #93c5fd;
+            font-weight: 600;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .analysis-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+        }
+
+        .analysis-row:last-child {
+            border-bottom: none;
+        }
+
+        .analysis-label {
+            color: #cbd5e1;
+            font-size: clamp(11px, 1.8vw, 13px);
+            font-weight: 500;
+        }
+
+        .analysis-value {
+            color: #f1f5f9;
+            font-weight: 600;
+            font-size: clamp(11px, 1.8vw, 13px);
+        }
+
+        .status-live { color: #10b981; }
+        .status-forecast { color: #60a5fa; }
+        .status-historical { color: #6b7280; }
+
+        .loading {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(59, 130, 246, 0.3);
+            border-radius: 50%;
+            border-top-color: #60a5fa;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .top-left-controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 20;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            transition: opacity 0.3s ease;
+        }
+
+        .top-left-controls.hidden-in-fullscreen {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .control-btn-top {
+            background: rgba(30, 58, 138, 0.5);
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            color: #94a3b8;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-btn-top:hover {
+            background: rgba(30, 58, 138, 0.8);
+            color: #e2e8f0;
+        }
+        
+        .direction-indicator {
+            width: 80px;
+            height: 80px;
+            background: rgba(30, 58, 138, 0.3);
+            border: 2px solid rgba(59, 130, 246, 0.6);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #60a5fa;
+            backdrop-filter: blur(10px);
+        }
+
+        .direction-arrow {
+            transition: transform 0.5s ease;
+        }
+
+        @media (min-width: 768px) {
+            .hud-container {
+                grid-template-columns: minmax(300px, 1fr) 2fr;
+                gap: 20px;
+            }
+            .timeline-section {
+                grid-column: span 2;
+            }
+            .analysis-grid {
+                grid-column: span 2;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .timeline-section {
+                grid-column: 1;
+            }
+            .analysis-grid {
+                grid-column: 2;
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        .footer-info {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(59, 130, 246, 0.2);
+            color: #94a3b8;
+            font-size: clamp(10px, 1.5vw, 11px);
+            text-align: center;
+            line-height: 1.6;
+            grid-column: 1 / -1;
+        }
+
+        .footer-info a {
+            color: #60a5fa;
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+
+        .footer-info a:hover {
+            color: #93c5fd;
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            .footer-info {
+                font-size: 9px;
+                margin-top: 16px;
+                padding-top: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="vortex-container">
+        <div class="top-left-controls">
+            <button class="control-btn-top" id="uiToggleBtn">TOGGLE UI</button>
+            <button class="control-btn-top" id="fullscreenBtn">FULLSCREEN</button>
+            <!-- <div class="direction-indicator" id="directionIndicator">
+                <div class="direction-arrow" id="directionArrow">↑</div>
+            </div> -->
+        </div>
+
+        <div class="analysis-panel collapsed" id="analysisPanel">
+            <div class="analysis-header">Mystics Mayhem: Cymatic Swell Visualiser 1.0 - Minnamurra Beach </div>
+            
+            <div class="hud-container">
+                <div class="timeline-section">
+                    <div class="current-condition" id="currentHeight">Loading...</div>
+                    <div class="trend-subtitle" id="trendSubtitle">Analyzing swell conditions...</div>
+                    
+                    <div class="timeline-status">
+                        <span id="timeDisplay">--:--</span>
+                        <span class="phase-display" id="phaseDisplay">--</span>
+                    </div>
+                    
+                    <div class="progress-bar" id="progressBar">
+                        <div class="progress-fill" id="progressFill"></div>
+                        <div class="timeline-handle" id="timelineHandle"></div>
+                    </div>
+                    <div class="timeline-labels">
+                        <span>12h ago</span>
+                        <span>NOW</span>
+                        <span>+24h</span>
+                    </div>
+                    
+                    <div class="timeline-controls">
+                        <button class="control-btn" id="playPauseBtn">⏸ PAUSE</button>
+                        <button class="control-btn" id="speedDownBtn">−</button>
+                        <span style="color: #94a3b8; font-size: 13px; min-width: 50px; text-align: center;" id="speedIndicator">1440x</span>
+                        <button class="control-btn" id="speedUpBtn">+</button>
+                    </div>
+                </div>
+
+                <div class="analysis-grid">
+                    <div class="analysis-section">
+                        <div class="analysis-section-title">Current Conditions</div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Swell Height</span>
+                            <span class="analysis-value" id="analysisHeight">--</span>
+                        </div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Swell Period</span>
+                            <span class="analysis-value" id="analysisPeriod">--</span>
+                        </div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Swell Direction</span>
+                            <span class="analysis-value" id="analysisDirection">--</span>
+                        </div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Swell Energy</span>
+                            <span class="analysis-value" id="analysisEnergy">--</span>
+                        </div>
+                    </div>
+                    
+                    <div class="analysis-section">
+                        <div class="analysis-section-title">Temporal Analysis</div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">6h Trend</span>
+                            <span class="analysis-value" id="analysisTrend">--</span>
+                        </div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">24h Peak</span>
+                            <span class="analysis-value" id="analysisPeak">--</span>
+                        </div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Next Peak</span>
+                            <span class="analysis-value" id="analysisNextPeak">--</span>
+                        </div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Consistency</span>
+                            <span class="analysis-value" id="analysisConsistency">--</span>
+                        </div>
+                    </div>
+                    
+                    <div class="analysis-section">
+                        <div class="analysis-section-title">Data Source</div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Provider</span>
+                            <span class="analysis-value" id="analysisModel">Open-Meteo Marine</span>
+                        </div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Location</span>
+                            <span class="analysis-value" id="analysisLocation">Minnamurra Waters</span>
+                        </div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Status</span>
+                            <span class="analysis-value" id="analysisStatus">
+                                <span class="loading"></span>
+                            </span>
+                        </div>
+                        <div class="analysis-row">
+                            <span class="analysis-label">Updated</span>
+                            <span class="analysis-value" id="analysisUpdated">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="footer-info">
+                    © 2025 Greg Hughes. Built with <a href="https://threejs.org/" target="_blank" rel="noopener">Three.js</a>.<br>
+                    Created with AI assistance (Google Gemini and Claude Code).<br>
+                    Licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>.
+                </div>
+            </div>
+        </div>
+
+        <div id="canvas-container"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+    <script>
+        class DirectionalOceanCymatic {
+            constructor() {
+                this.state = {
+                    scene: null,
+                    camera: null,
+                    renderer: null,
+                    composer: null,
+                    bloomPass: null,
+                    fxaaPass: null,
+                    vortexGroup: null,
+                    particleSystem: null,
+                    rings: [],
+                    timeline: [],
+                    currentIndex: 0,
+                    timelineStartTime: Date.now(),
+                    peak24h: 0,
+                    isLiveData: false,
+                    isTimelinePaused: false,
+                    isDragging: false,
+                    currentHeight: 1.5,
+                    currentDirection: 135,
+                    currentPeriod: 10,
+                    amplitudeMultiplier: 1.0,
+                    timelineSpeedMultiplier: 1440,
+                    speedOptions: [60, 720, 1440, 2880],
+                    animationTime: 0
+                };
+                
+                this.config = {
+                    baseSpeed: 0.05,
+                    maxRings: 80,
+                    initialRings: 30,
+                    plateAspect: 1.8,
+                    wollongongLat: -34.425,
+                    wollongongLon: 150.893,
+                    particleCount: 5000
+                };
+
+                this.colors = [
+                    0xffffff, 0xe6f7ff, 0xbae7ff, 0x91d5ff, 0x69c0ff,
+                    0x40a9ff, 0x1890ff, 0x096dd9, 0x0050b3, 0x003a8c,
+                    0x002766, 0x001529
+                ];
+            }
+
+            async init() {
+                console.log('🌊 Initializing Directional Ocean Cymatic Journey V7...');
+                this.setupScene();
+                this.setupLighting();
+                this.createInitialRings();
+                this.setupUI();
+                await this.fetchSwellData();
+                this.animate();
+                this.setupEventListeners();
+                console.log('✅ V7 Initialized');
+            }
+
+            setupScene() {
+                this.state.scene = new THREE.Scene();
+                const bgColor = new THREE.Color(0x0f2027);
+                this.state.scene.background = bgColor;
+                this.state.scene.fog = new THREE.Fog(bgColor, 50, 200);
+                
+                const container = document.getElementById('canvas-container');
+                this.state.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+                this.state.camera.position.set(30, -63.5, 135.9);
+                this.state.camera.lookAt(0, 0, 0);
+                
+                this.state.renderer = new THREE.WebGLRenderer({ 
+                    antialias: true,
+                    alpha: true,
+                    powerPreference: "high-performance"
+                });
+                this.state.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.state.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                container.appendChild(this.state.renderer.domElement);
+                
+                this.state.vortexGroup = new THREE.Group();
+                this.state.scene.add(this.state.vortexGroup);
+
+                const renderScene = new THREE.RenderPass(this.state.scene, this.state.camera);
+                this.state.bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.2, 0.6, 0.8);
+                this.state.composer = new THREE.EffectComposer(this.state.renderer);
+                this.state.composer.addPass(renderScene);
+                this.state.composer.addPass(this.state.bloomPass);
+
+                this.state.fxaaPass = new THREE.ShaderPass(THREE.FXAAShader);
+                this.state.fxaaPass.uniforms['resolution'].value.set(1 / window.innerWidth, 1 / window.innerHeight);
+                this.state.composer.addPass(this.state.fxaaPass);
+            }
+
+            setupLighting() {
+                const ambientLight = new THREE.AmbientLight(0x2c3e50, 0.8);
+                this.state.scene.add(ambientLight);
+                const directionalLight = new THREE.DirectionalLight(0x3498db, 1.0);
+                directionalLight.position.set(8, 12, 8);
+                this.state.scene.add(directionalLight);
+                const fillLight = new THREE.DirectionalLight(0x1abc9c, 0.6);
+                fillLight.position.set(-5, 3, -5);
+                this.state.scene.add(fillLight);
+            }
+
+            createDirectionalCymaticRing(radius, zPosition, color, opacity, direction, period, layer) {
+                const group = new THREE.Group();
+                const width = radius * this.config.plateAspect;
+                const height = radius;
+                const dirRad = (direction * Math.PI) / 180;
+                const periodFactor = Math.max(0.5, Math.min(period / 12, 2.0));
+
+                const modes = [
+                    { m: 9, n: 7, opacity: opacity, phaseOffset: 0 },
+                    { m: 8, n: 8, opacity: opacity * 0.8, phaseOffset: Math.PI / 4 },
+                    { m: 10, n: 6, opacity: opacity * 0.6, phaseOffset: Math.PI / 2 }
+                ];
+                
+                modes.forEach(mode => {
+                    group.add(this.createDirectionalMode(width, height, zPosition, color, mode.opacity, mode.m, mode.n, dirRad, periodFactor, mode.phaseOffset, layer));
+                });
+                
+                group.rotation.z = dirRad + Math.PI;
+                return group;
+            }
+
+            createDirectionalMode(width, height, zPosition, color, opacity, m, n, dirRad, periodFactor, phaseOffset, layer) {
+                const group = new THREE.Group();
+                const swellDegrees = (dirRad * 180 / Math.PI) % 360;
+                const isNorthSouth = (swellDegrees >= 315 || swellDegrees <= 45) || (swellDegrees >= 135 && swellDegrees <= 225);
+                
+                let verticalEmphasis = 1.0, horizontalEmphasis = 1.0;
+                let verticalOpacityMultiplier = 1.0, horizontalOpacityMultiplier = 1.0;
+                
+                if (isNorthSouth) {
+                    verticalEmphasis = 1.8; horizontalEmphasis = 0.6;
+                    verticalOpacityMultiplier = 1.4; horizontalOpacityMultiplier = 0.7;
+                } else {
+                    verticalEmphasis = 0.6; horizontalEmphasis = 1.8;
+                    verticalOpacityMultiplier = 0.7; horizontalOpacityMultiplier = 1.4;
+                }
+                
+                const verticalMaterial = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity * verticalOpacityMultiplier, linewidth: 2 });
+                const horizontalMaterial = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity * horizontalOpacityMultiplier, linewidth: 2 });
+                
+                const intensity = Math.min(this.state.amplitudeMultiplier * 2, 3.0);
+                const dirX = Math.cos(dirRad);
+                const dirY = Math.sin(dirRad);
+                
+                const verticalLines = Math.max(m, Math.floor(width / (layer === 1 ? 6 : 10)));
+                const horizontalLines = Math.max(n, Math.floor(height / (layer === 1 ? 4 : 8)));
+                
+                for (let i = 1; i < verticalLines; i++) {
+                    const points = [];
+                    const baseX = (i / verticalLines) * width - width/2;
+                    for (let j = 0; j <= 64; j++) {
+                        const t = j / 64;
+                        const y = t * height - height/2;
+                        const finalDisplacement = this.calculateDisplacement(baseX, y, dirX, dirY, intensity, periodFactor, phaseOffset, horizontalLines, verticalEmphasis, 'vertical');
+                        const perpX = -dirY * finalDisplacement * 0.8;
+                        const perpY = dirX * finalDisplacement * 0.8;
+                        points.push(new THREE.Vector3(baseX + perpX, y + perpY, zPosition));
+                    }
+                    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), verticalMaterial));
+                }
+                
+                for (let i = 1; i < horizontalLines; i++) {
+                    const points = [];
+                    const baseY = (i / horizontalLines) * height - height/2;
+                    for (let j = 0; j <= 64; j++) {
+                        const t = j / 64;
+                        const x = t * width - width/2;
+                        const finalDisplacement = this.calculateDisplacement(x, baseY, dirX, dirY, intensity, periodFactor, phaseOffset, verticalLines, horizontalEmphasis, 'horizontal', width);
+                        const perpX = -dirY * finalDisplacement * 0.8;
+                        const perpY = dirX * finalDisplacement * 0.8;
+                        points.push(new THREE.Vector3(x + perpX, baseY + perpY, zPosition));
+                    }
+                    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), horizontalMaterial));
+                }
+                return group;
+            }
+
+            calculateDisplacement(x, y, dirX, dirY, intensity, periodFactor, phaseOffset, numLines, emphasis, type, width = 0) {
+                const spatialPhase = (x * dirX + y * dirY) * 0.15;
+                const temporalPhase = this.state.animationTime * periodFactor * 2.0;
+                const totalPhase = spatialPhase + temporalPhase + phaseOffset;
+                let totalDisplacement = 0;
+
+                if (type === 'vertical') {
+                    const primaryWave = Math.sin(totalPhase * (numLines + 1)) * 2.2 * intensity;
+                    const harmonicWave = Math.sin(totalPhase * (numLines + 1) * 2 - temporalPhase * 0.5) * 0.8 * intensity;
+                    const subharmonic = Math.sin(totalPhase * (numLines + 1) * 0.5 + temporalPhase * 0.3) * 1.2 * intensity;
+                    const crossWave = Math.cos(totalPhase * 2.8 + Math.PI / 2) * 1.0 * this.state.amplitudeMultiplier;
+                    const reflectionPhase = -spatialPhase + temporalPhase * 0.7;
+                    const reflection = Math.sin(reflectionPhase * 3) * 0.4 * intensity;
+                    totalDisplacement = primaryWave + harmonicWave + subharmonic + crossWave + reflection;
+                } else { // horizontal
+                    const primaryWave = Math.sin(totalPhase * (numLines + 1)) * 2.8 * intensity;
+                    const crossWave = Math.cos(totalPhase * (numLines + 1) * 1.5 - temporalPhase * 0.3) * 1.2 * intensity;
+                    const swellInfluence = Math.sin(totalPhase * 2 + Math.atan2(dirY, dirX)) * 1.1 * this.state.amplitudeMultiplier;
+                    const edgeDistance = Math.min(Math.abs(x + width/2), Math.abs(x - width/2)) / (width/2);
+                    const refractionEffect = Math.sin(totalPhase * 4) * (1 - edgeDistance) * 0.6 * intensity;
+                    totalDisplacement = primaryWave + crossWave + swellInfluence + refractionEffect;
+                }
+
+                const directionalProgression = Math.sin(totalPhase - temporalPhase * 3) * intensity * 1.5 * emphasis;
+                return totalDisplacement + directionalProgression;
+            }
+
+            createInitialRings() {
+                for (let i = 0; i < this.config.initialRings; i++) {
+                    this.addNewRing(true, i);
+                }
+            }
+
+            addNewRing(isInitial = false, index = 0) {
+                if (this.state.rings.length >= this.config.maxRings) return;
+                
+                const layer = Math.random() > 0.3 ? 1 : 2; // 70% primary, 30% secondary
+                const z = isInitial ? 20 + index * 2.5 : 70 + Math.random() * 20;
+                const radius = (isInitial ? 300 + index * 50 : 350 + Math.random() * 200) * (layer === 1 ? 1 : 0.7);
+                const colorIndex = isInitial ? index % this.colors.length : Math.floor(Math.random() * this.colors.length);
+                const opacity = (layer === 1 ? 0.4 : 0.2) + Math.random() * 0.4;
+                
+                const ring = this.createDirectionalCymaticRing(radius, z, this.colors[colorIndex], opacity, this.state.currentDirection, this.state.currentPeriod, layer);
+                this.state.vortexGroup.add(ring);
+                
+                this.state.rings.push({
+                    mesh: ring,
+                    speed: (this.config.baseSpeed + Math.random() * 0.02) * (layer === 1 ? 1 : 1.5),
+                    createdAt: Date.now(),
+                    layer: layer
+                });
+            }
+
+            
+            async fetchSwellData() {
+                try {
+                    const url = `https://marine-api.open-meteo.com/v1/marine?latitude=${this.config.wollongongLat}&longitude=${this.config.wollongongLon}&hourly=swell_wave_height,swell_wave_period,swell_wave_direction&timezone=Australia/Sydney&past_days=1&forecast_days=2`;
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const data = await response.json();
+                    this.state.timeline = this.parseSwellData(data);
+                    this.state.isLiveData = true;
+                    const now = new Date();
+                    this.state.currentIndex = this.state.timeline.findIndex(p => Math.abs(p.time - now) < 3600000) || 12;
+                    console.log('✅ Live directional swell data loaded');
+                } catch (error) {
+                    console.log('🎭 Using directional simulation');
+                    this.generateSimulatedSwell();
+                }
+                this.updateFromTimeline();
+            }
+
+            parseSwellData(data) {
+                const timeline = [];
+                const now = new Date();
+                for (let i = 0; i < data.hourly.time.length; i++) {
+                    const time = new Date(data.hourly.time[i]);
+                    const height = data.hourly.swell_wave_height[i];
+                    if (height !== null && height >= 0) {
+                        timeline.push({
+                            time, height,
+                            period: data.hourly.swell_wave_period?.[i] || 8 + Math.random() * 4,
+                            direction: data.hourly.swell_wave_direction?.[i] || 135 + (Math.random() - 0.5) * 30,
+                            isHistorical: time < now,
+                            isCurrent: Math.abs(time - now) < 3600000,
+                            isForecast: time > now,
+                            condition: this.getSwellCondition(height)
+                        });
+                    }
+                }
+                return timeline;
+            }
+
+            generateSimulatedSwell() {
+                const timeline = [];
+                const now = new Date();
+                const baseHeight = 2.1, baseDirection = 135, basePeriod = 11;
+                for (let i = -12; i <= 24; i++) {
+                    const time = new Date(now.getTime() + i * 3600000);
+                    const hour = time.getHours();
+                    const tidalEffect = Math.sin((hour * Math.PI) / 6) * 0.4;
+                    const swellPersistence = Math.sin(time.getTime() / 180000) * 0.7;
+                    const weatherSystem = Math.sin(time.getTime() / 360000) * 0.9;
+                    const height = Math.max(0.2, Math.min(baseHeight + tidalEffect + swellPersistence + weatherSystem + (Math.random() - 0.5) * 0.3, 5.5));
+                    let period = basePeriod + Math.random() * 6;
+                    if (height > 2.5) period += 2;
+                    let direction = baseDirection + Math.sin(time.getTime() / 200000) * 25 + (Math.random() - 0.5) * 40;
+                    direction = ((direction % 360) + 360) % 360;
+                    timeline.push({ time, height, period, direction, isHistorical: i < 0, isCurrent: i === 0, isForecast: i > 0, condition: this.getSwellCondition(height) });
+                }
+                this.state.timeline = timeline;
+                this.state.currentIndex = 12;
+            }
+
+            getSwellCondition(h) {
+                if (h < 0.6) return { name: "Flat", color: "#64748b" };
+                if (h < 1.0) return { name: "Small", color: "#06b6d4" };
+                if (h < 1.8) return { name: "Moderate", color: "#3b82f6" };
+                if (h < 2.8) return { name: "Large", color: "#1d4ed8" };
+                if (h < 4.0) return { name: "Big", color: "#1e40af" };
+                return { name: "Massive", color: "#1e3a8a" };
+            }
+
+            updateFromTimeline() {
+                if (!this.state.timeline.length) return;
+                const current = this.state.timeline[this.state.currentIndex];
+                this.state.currentHeight = current.height;
+                this.state.currentDirection = current.direction;
+                this.state.currentPeriod = current.period;
+                this.state.peak24h = Math.max(this.state.peak24h, current.height);
+                
+                const normalized = Math.min(Math.max(current.height, 0.2), 5.0);
+                if (normalized <= 0.8) this.state.amplitudeMultiplier = 0.02 + (normalized / 0.8) * 0.18;
+                else if (normalized <= 2.0) this.state.amplitudeMultiplier = 0.2 + ((normalized - 0.8) / 1.2) * 0.8;
+                else this.state.amplitudeMultiplier = 1.0 + Math.pow((normalized - 2.0) / 3.0, 1.8) * 4.0;
+                
+                if (this.state.bloomPass) this.state.bloomPass.strength = 0.4 + this.state.amplitudeMultiplier * 1.1;
+                this.updateUI();
+                this.updateDirectionIndicator();
+            }
+
+            updateDirectionIndicator() {
+                const arrow = document.getElementById('directionArrow');
+                if (arrow) arrow.style.transform = `rotate(${(this.state.currentDirection + 180) % 360}deg)`;
+            }
+
+            toggleFullscreen() {
+                const elem = document.documentElement;
+                if (!document.fullscreenElement) {
+                    elem.requestFullscreen().catch(err => {
+                        alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+                    });
+                } else {
+                    document.exitFullscreen();
+                }
+            }
+
+            updateUI() {
+                if (!this.state.timeline.length) return;
+                const current = this.state.timeline[this.state.currentIndex];
+                document.getElementById('currentHeight').textContent = `${current.height.toFixed(1)}m ${current.condition.name}`;
+                const trend = this.calculateTrend();
+                const trendEl = document.getElementById('trendSubtitle');
+                trendEl.textContent = trend === 'rising' ? 'Swell Building' : trend === 'falling' ? 'Swell Dropping' : 'Steady Conditions';
+                trendEl.style.color = trend === 'rising' ? '#10b981' : trend === 'falling' ? '#f59e0b' : '#60a5fa';
+                document.getElementById('timeDisplay').textContent = current.time.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', hour12: false });
+                const phaseEl = document.getElementById('phaseDisplay');
+                phaseEl.textContent = current.isCurrent ? 'LIVE' : current.isHistorical ? 'PAST' : 'FORECAST';
+                phaseEl.className = `phase-display ${current.isCurrent ? 'status-live' : current.isHistorical ? 'status-historical' : 'status-forecast'}`;
+                const percentage = (this.state.currentIndex / (this.state.timeline.length - 1)) * 100;
+                document.getElementById('progressFill').style.width = `${percentage}%`;
+                document.getElementById('timelineHandle').style.left = `${percentage}%`;
+                document.getElementById('analysisHeight').textContent = `${current.height.toFixed(1)}m`;
+                document.getElementById('analysisPeriod').textContent = `${current.period.toFixed(1)}s`;
+                document.getElementById('analysisDirection').textContent = this.formatDirection(current.direction);
+                document.getElementById('analysisEnergy').textContent = this.calculateSwellEnergy(current.height, current.period);
+                document.getElementById('analysisTrend').textContent = trend.charAt(0).toUpperCase() + trend.slice(1);
+                document.getElementById('analysisPeak').textContent = `${this.state.peak24h.toFixed(1)}m`;
+                const nextPeak = this.findNextPeak();
+                document.getElementById('analysisNextPeak').textContent = nextPeak ? `${nextPeak.height.toFixed(1)}m in ${Math.round((nextPeak.time - current.time) / 3600000)}h` : 'No peaks ahead';
+                document.getElementById('analysisConsistency').textContent = this.calculateConsistency();
+                const statusEl = document.getElementById('analysisStatus');
+                statusEl.textContent = this.state.isLiveData ? 'LIVE' : 'SIMULATION';
+                statusEl.className = `analysis-value ${this.state.isLiveData ? 'status-live' : 'status-forecast'}`;
+                document.getElementById('analysisUpdated').textContent = new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', hour12: false });
+                document.getElementById('speedIndicator').textContent = this.state.isTimelinePaused ? 'PAUSED' : `${this.state.timelineSpeedMultiplier}x`;
+            }
+
+            calculateTrend() {
+                if (this.state.timeline.length < 4 || this.state.currentIndex < 3) return 'stable';
+                const weights = [0.1, 0.3, 0.6];
+                let currentWeighted = 0, pastWeighted = 0;
+                for (let i = 0; i < 3; i++) {
+                    if (this.state.currentIndex - i >= 0) currentWeighted += this.state.timeline[this.state.currentIndex - i].height * weights[i];
+                    if (this.state.currentIndex - i - 3 >= 0) pastWeighted += this.state.timeline[this.state.currentIndex - i - 3].height * weights[i];
+                }
+                const diff = currentWeighted - pastWeighted;
+                if (diff > 0.3) return 'rising';
+                if (diff < -0.3) return 'falling';
+                return 'stable';
+            }
+
+            findNextPeak() {
+                let maxHeight = 0, peakPoint = null;
+                for (let i = this.state.currentIndex + 1; i < this.state.timeline.length; i++) {
+                    if (this.state.timeline[i].height > maxHeight) {
+                        maxHeight = this.state.timeline[i].height;
+                        peakPoint = this.state.timeline[i];
+                    }
+                }
+                return peakPoint && maxHeight > this.state.timeline[this.state.currentIndex].height ? peakPoint : null;
+            }
+
+            calculateConsistency() {
+                if (this.state.timeline.length < 6) return "N/A";
+                const subset = this.state.timeline.slice(Math.max(0, this.state.currentIndex - 6), this.state.currentIndex + 1);
+                if (subset.length < 3) return "N/A";
+                const heights = subset.map(d => d.height);
+                const avg = heights.reduce((a, b) => a + b) / heights.length;
+                const variance = heights.reduce((sum, h) => sum + Math.pow(h - avg, 2), 0) / heights.length;
+                const cv = Math.sqrt(variance) / avg;
+                if (cv < 0.15) return "Very Consistent";
+                if (cv < 0.25) return "Consistent";
+                if (cv < 0.35) return "Variable";
+                return "Inconsistent";
+            }
+
+            calculateSwellEnergy(h, p) {
+                const energy = h * h * p;
+                if (energy < 15) return "Low";
+                if (energy < 45) return "Moderate";
+                if (energy < 90) return "High";
+                return "Extreme";
+            }
+
+            formatDirection(d) {
+                const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+                return `${Math.round(d)}° ${dirs[Math.round(d / 22.5) % 16]}`;
+            }
+
+            setupUI() {
+                document.getElementById('uiToggleBtn').addEventListener('click', () => {
+                    document.getElementById('analysisPanel').classList.toggle('collapsed');
+                });
+
+                document.getElementById('fullscreenBtn').addEventListener('click', () => {
+                    this.toggleFullscreen();
+                });
+
+                document.getElementById('playPauseBtn').addEventListener('click', () => {
+                    this.state.isTimelinePaused = !this.state.isTimelinePaused;
+                    document.getElementById('playPauseBtn').textContent = this.state.isTimelinePaused ? '▶ PLAY' : '⏸ PAUSE';
+                    this.updateUI();
+                });
+                document.getElementById('speedDownBtn').addEventListener('click', () => {
+                    const i = this.state.speedOptions.indexOf(this.state.timelineSpeedMultiplier);
+                    this.state.timelineSpeedMultiplier = this.state.speedOptions[Math.max(0, i - 1)];
+                    this.updateUI();
+                });
+                document.getElementById('speedUpBtn').addEventListener('click', () => {
+                    const i = this.state.speedOptions.indexOf(this.state.timelineSpeedMultiplier);
+                    this.state.timelineSpeedMultiplier = this.state.speedOptions[Math.min(this.state.speedOptions.length - 1, i + 1)];
+                    this.updateUI();
+                });
+
+                const progressBar = document.getElementById('progressBar');
+                const handle = document.getElementById('timelineHandle');
+                const updateTimeline = (clientX) => {
+                    const rect = progressBar.getBoundingClientRect();
+                    const p = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+                    this.state.currentIndex = Math.round(p * (this.state.timeline.length - 1));
+                    this.updateFromTimeline();
+                };
+                progressBar.addEventListener('click', (e) => !this.state.isDragging && updateTimeline(e.clientX));
+                handle.addEventListener('mousedown', (e) => { this.state.isDragging = true; e.preventDefault(); });
+                document.addEventListener('mousemove', (e) => this.state.isDragging && updateTimeline(e.clientX));
+                document.addEventListener('mouseup', () => this.state.isDragging = false);
+                handle.addEventListener('touchstart', (e) => { this.state.isDragging = true; e.preventDefault(); });
+                document.addEventListener('touchmove', (e) => this.state.isDragging && e.touches[0] && updateTimeline(e.touches[0].clientX));
+                document.addEventListener('touchend', () => this.state.isDragging = false);
+            }
+
+            setupEventListeners() {
+                document.addEventListener('fullscreenchange', () => {
+                    const controls = document.querySelector('.top-left-controls');
+                    const fullscreenBtn = document.getElementById('fullscreenBtn');
+                    if (document.fullscreenElement) {
+                        controls.classList.add('hidden-in-fullscreen');
+                        fullscreenBtn.textContent = 'EXIT';
+                    } else {
+                        controls.classList.remove('hidden-in-fullscreen');
+                        fullscreenBtn.textContent = 'FULLSCREEN';
+                    }
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === ' ') { e.preventDefault(); document.getElementById('playPauseBtn').click(); }
+                    if (e.key === 'ArrowLeft') { this.state.currentIndex = Math.max(0, this.state.currentIndex - 1); this.updateFromTimeline(); }
+                    if (e.key === 'ArrowRight') { this.state.currentIndex = Math.min(this.state.timeline.length - 1, this.state.currentIndex + 1); this.updateFromTimeline(); }
+                });
+                window.addEventListener('resize', () => {
+                    this.state.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.state.camera.updateProjectionMatrix();
+                    this.state.renderer.setSize(window.innerWidth, window.innerHeight);
+                    this.state.composer.setSize(window.innerWidth, window.innerHeight);
+                    this.state.fxaaPass.uniforms['resolution'].value.set(1 / window.innerWidth, 1 / window.innerHeight);
+                });
+            }
+
+            progressTimeline() {
+                if (this.state.isTimelinePaused || this.state.isDragging) return;
+                const elapsed = Date.now() - this.state.timelineStartTime;
+                const newIndex = Math.floor((elapsed / 1000) * this.state.timelineSpeedMultiplier / 3600);
+                if (newIndex >= this.state.timeline.length) {
+                    this.state.timelineStartTime = Date.now();
+                    this.state.currentIndex = 0;
+                    this.state.peak24h = 0;
+                    this.fetchSwellData();
+                } else if (newIndex !== this.state.currentIndex) {
+                    this.state.currentIndex = newIndex;
+                    this.updateFromTimeline();
+                }
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                this.state.animationTime = Date.now() / 1000;
+                this.progressTimeline();
+
+                const swellRadians = (90 - ((this.state.currentDirection + 180) % 360)) * Math.PI / 180;
+                const driftSpeed = this.state.amplitudeMultiplier * 0.03;
+                const driftX = Math.cos(swellRadians) * driftSpeed;
+                const driftY = Math.sin(swellRadians) * driftSpeed;
+                const groupDrift = this.state.amplitudeMultiplier * 0.01;
+                const groupDriftX = Math.cos(swellRadians) * groupDrift;
+                const groupDriftY = Math.sin(swellRadians) * groupDrift;
+
+                
+
+                for (let i = this.state.rings.length - 1; i >= 0; i--) {
+                    const ringData = this.state.rings[i];
+                    const ring = ringData.mesh;
+                    const totalSpeed = ringData.speed * (1 + this.state.amplitudeMultiplier * 0.4);
+                    ring.position.z -= totalSpeed * 0.7;
+                    ring.position.x += driftX * (ringData.layer === 1 ? 5 : 8);
+                    ring.position.y += driftY * (ringData.layer === 1 ? 5 : 8);
+                    
+                    const age = (Date.now() - ringData.createdAt) / 1000;
+                    const periodInfluence = this.state.currentPeriod / 12;
+                    const scaleVar = 1 + Math.sin(age * 2 * periodInfluence) * 0.03 * this.state.amplitudeMultiplier;
+                    ring.scale.setScalar(scaleVar);
+
+                    if (ring.position.z < -20 || Math.abs(ring.position.x) > 300 || Math.abs(ring.position.y) > 300) {
+                        this.state.vortexGroup.remove(ring);
+                        ring.traverse(child => {
+                            if (child.geometry) child.geometry.dispose();
+                            if (child.material) child.material.dispose();
+                        });
+                        this.state.rings.splice(i, 1);
+                    }
+                }
+
+                
+
+                if (this.state.rings.length < this.config.maxRings && Math.random() < 0.15 + (this.state.amplitudeMultiplier * 0.25)) {
+                    this.addNewRing();
+                }
+                
+                
+                
+                this.state.composer.render();
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => new DirectionalOceanCymatic().init());
+        } else {
+            new DirectionalOceanCymatic().init();
+        }
+    </script>
+</body>
+</html>
